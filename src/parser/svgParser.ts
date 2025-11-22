@@ -12,6 +12,52 @@ export class SVGParser {
   }
 
   /**
+   * Check if a color string represents pure red (#ff0000)
+   */
+  private isPureRed(color: string | undefined): boolean {
+    if (!color) return false;
+
+    const normalized = color.trim().toLowerCase();
+
+    // Check hex formats
+    if (normalized === '#ff0000' || normalized === '#f00') {
+      return true;
+    }
+
+    // Check named color
+    if (normalized === 'red') {
+      return true;
+    }
+
+    // Check rgb/rgba format
+    const rgbMatch = normalized.match(/rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (rgbMatch) {
+      const [_, r, g, b] = rgbMatch;
+      return r === '255' && g === '0' && b === '0';
+    }
+
+    return false;
+  }
+
+  /**
+   * Extract fill color from an SVG tag
+   */
+  private extractFillColor(tag: string): string | undefined {
+    // Check fill attribute
+    const fillMatch = tag.match(/fill=["']([^"']+)["']/i);
+    if (fillMatch) return fillMatch[1];
+
+    // Check style attribute
+    const styleMatch = tag.match(/style=["']([^"']+)["']/i);
+    if (styleMatch) {
+      const fillStyleMatch = styleMatch[1].match(/fill:\s*([^;]+)/i);
+      if (fillStyleMatch) return fillStyleMatch[1].trim();
+    }
+
+    return undefined;
+  }
+
+  /**
    * Parse SVG string and extract all drawable paths
    */
   parse(svgContent: string): ParsedSVG {
@@ -64,12 +110,18 @@ export class SVGParser {
     let match;
 
     while ((match = pathRegex.exec(svgContent)) !== null) {
+      const pathTag = match[0];
       const pathData = match[1];
       const pointArrays = this.pathParser.parse(pathData);
+      const fill = this.extractFillColor(pathTag);
 
       for (const points of pointArrays) {
         if (points.length > 0) {
-          segments.push({ points });
+          segments.push({
+            points,
+            fill,
+            needsFilling: this.isPureRed(fill)
+          });
         }
       }
     }
@@ -112,11 +164,15 @@ export class SVGParser {
       const height = this.extractAttr(rectTag, 'height', 0);
       const rx = this.extractAttr(rectTag, 'rx', 0);
       const ry = this.extractAttr(rectTag, 'ry', rx);
+      const fill = this.extractFillColor(rectTag);
 
       if (width > 0 && height > 0) {
         if (rx > 0 || ry > 0) {
           // Rounded rectangle
-          segments.push(this.createRoundedRect(x, y, width, height, rx, ry));
+          const segment = this.createRoundedRect(x, y, width, height, rx, ry);
+          segment.fill = fill;
+          segment.needsFilling = this.isPureRed(fill);
+          segments.push(segment);
         } else {
           // Regular rectangle
           segments.push({
@@ -126,7 +182,9 @@ export class SVGParser {
               { x: x + width, y: y + height },
               { x, y: y + height },
               { x, y }
-            ]
+            ],
+            fill,
+            needsFilling: this.isPureRed(fill)
           });
         }
       }
@@ -145,9 +203,13 @@ export class SVGParser {
       const cx = this.extractAttr(circleTag, 'cx', 0);
       const cy = this.extractAttr(circleTag, 'cy', 0);
       const r = this.extractAttr(circleTag, 'r', 0);
+      const fill = this.extractFillColor(circleTag);
 
       if (r > 0) {
-        segments.push(this.createCircle(cx, cy, r));
+        const segment = this.createCircle(cx, cy, r);
+        segment.fill = fill;
+        segment.needsFilling = this.isPureRed(fill);
+        segments.push(segment);
       }
     }
 
@@ -165,9 +227,13 @@ export class SVGParser {
       const cy = this.extractAttr(ellipseTag, 'cy', 0);
       const rx = this.extractAttr(ellipseTag, 'rx', 0);
       const ry = this.extractAttr(ellipseTag, 'ry', 0);
+      const fill = this.extractFillColor(ellipseTag);
 
       if (rx > 0 && ry > 0) {
-        segments.push(this.createEllipse(cx, cy, rx, ry));
+        const segment = this.createEllipse(cx, cy, rx, ry);
+        segment.fill = fill;
+        segment.needsFilling = this.isPureRed(fill);
+        segments.push(segment);
       }
     }
 
@@ -180,9 +246,16 @@ export class SVGParser {
     let match;
 
     while ((match = polylineRegex.exec(svgContent)) !== null) {
+      const polylineTag = match[0];
       const points = this.parsePoints(match[1]);
+      const fill = this.extractFillColor(polylineTag);
+
       if (points.length > 0) {
-        segments.push({ points });
+        segments.push({
+          points,
+          fill,
+          needsFilling: this.isPureRed(fill)
+        });
       }
     }
 
@@ -195,11 +268,18 @@ export class SVGParser {
     let match;
 
     while ((match = polygonRegex.exec(svgContent)) !== null) {
+      const polygonTag = match[0];
       const points = this.parsePoints(match[1]);
+      const fill = this.extractFillColor(polygonTag);
+
       if (points.length > 0) {
         // Close the polygon
         points.push({ ...points[0] });
-        segments.push({ points });
+        segments.push({
+          points,
+          fill,
+          needsFilling: this.isPureRed(fill)
+        });
       }
     }
 

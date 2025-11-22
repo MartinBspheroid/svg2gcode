@@ -21,6 +21,18 @@ export interface ViewBox {
  */
 export interface PathSegment {
   points: Point[];
+  fill?: string;
+  needsFilling?: boolean;
+}
+
+/**
+ * Configuration for polygon filling
+ */
+export interface FillingOptions {
+  enabled: boolean;
+  method: 'contour' | 'hatch';
+  spacing: number;
+  angle?: number;
 }
 
 /**
@@ -44,6 +56,7 @@ export interface ConverterOptions {
   scaleToFit?: boolean;
   targetWidth?: number;
   targetHeight?: number;
+  filling?: FillingOptions;
 }
 
 /**
