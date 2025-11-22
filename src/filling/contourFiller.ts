@@ -94,7 +94,7 @@ export async function generateContourFill(
       // Update for next iteration
       currentPaths = validPaths;
       currentOffset -= spacing;
-    } catch (error) {
+    } catch {
       // If offsetting fails, we've likely filled the polygon
       break;
     }

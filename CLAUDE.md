@@ -187,3 +187,4 @@ Project uses `strict: true` in tsconfig.json. When working with external WASM (C
 - **SVGPathParser**: Converts Bezier/arc to ~20 line segments each. Large curves = many segments
 - **Clipping**: Cohen-Sutherland is O(n) per segment. Large viewBox violations = slow
 - **Clipper2**: WASM module initialization is async; cached in module-level variable in contourFiller.ts
+- use bun instead of node and npm: running, installing packages, running scripts from package.json, etc, etc.

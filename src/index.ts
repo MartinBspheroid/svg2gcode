@@ -2,10 +2,9 @@ import { SVGParser } from './parser/svgParser';
 import { SVGOptimizer } from './utils/svgOptimizer';
 import { PathScaler } from './converter/scaler';
 import { GCodeGenerator } from './converter/gcodeGenerator';
-import { ConverterOptions, GCodeResult, GCodeConfig, PathSegment, Point } from './types';
+import { ConverterOptions, GCodeResult, PathSegment, Point } from './types';
 import { generateHatchFillForPolygons } from './filling/hatchFiller';
 import { generateContourFillForPolygons } from './filling/contourFiller';
-import { optimizePathOrder } from './utils/pathOptimizer';
 
 /**
  * Main SVG to G-code converter
@@ -92,7 +91,6 @@ export class SVGToGCodeConverter {
     const filledPaths = await this.applyFilling(clippedPaths, options);
 
     // Step 5: Validate bounds
-    const bounds = this.scaler.getBounds(filledPaths);
     const validation = this.scaler.validateBounds(
       filledPaths,
       parsed.viewBox.width,
@@ -159,7 +157,6 @@ export class SVGToGCodeConverter {
     }
 
     // Step 5: Validate bounds
-    const bounds = this.scaler.getBounds(filledPaths);
     const validation = this.scaler.validateBounds(
       filledPaths,
       parsed.viewBox.width,

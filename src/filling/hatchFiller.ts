@@ -26,7 +26,7 @@ function isPointInPolygon(point: Point, polygon: Point[]): boolean {
  * Find intersection of a line with a polygon using a more robust algorithm
  * Returns segments of the line that are inside the polygon
  */
-function clipLineToPolygon(start: Point, end: Point, polygon: Point[]): Point[][] {
+function _clipLineToPolygon(start: Point, end: Point, polygon: Point[]): Point[][] {
   // Collect all intersection points
   const intersectionPoints: Array<{ point: Point; t: number }> = [];
 

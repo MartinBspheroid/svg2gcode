@@ -1,4 +1,4 @@
-import { PathSegment, GCodeConfig, GCodeResult, GCodeCommand, Point } from '../types';
+import { PathSegment, GCodeConfig, GCodeResult, GCodeCommand } from '../types';
 
 /**
  * Default G-code configuration for plotting
