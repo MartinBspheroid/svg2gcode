@@ -17,6 +17,15 @@ export class SVGPathParser {
    * Parse SVG path data string into array of points
    */
   parse(pathData: string): Point[][] {
+    // Reset state for each path
+    this.currentX = 0;
+    this.currentY = 0;
+    this.startX = 0;
+    this.startY = 0;
+    this.lastControlX = 0;
+    this.lastControlY = 0;
+    this.lastCommand = '';
+
     const segments: Point[][] = [];
     let currentSegment: Point[] = [];
 

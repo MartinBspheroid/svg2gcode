@@ -64,67 +64,55 @@ export class PathScaler {
     maxY: number
   ): PathSegment[] {
     if (segment.points.length === 0) return [];
+    if (segment.points.length === 1) {
+      // Single point - include if inside bounds
+      if (this.isPointInBounds(segment.points[0], minX, minY, maxX, maxY)) {
+        return [segment];
+      }
+      return [];
+    }
 
     const result: PathSegment[] = [];
     let currentSegment: Point[] = [];
 
-    for (let i = 0; i < segment.points.length; i++) {
-      const point = segment.points[i];
+    // Process each line segment
+    for (let i = 0; i < segment.points.length - 1; i++) {
+      const p1 = segment.points[i];
+      const p2 = segment.points[i + 1];
 
-      // Check if point is within bounds
-      if (this.isPointInBounds(point, minX, minY, maxX, maxY)) {
-        currentSegment.push(point);
-      } else {
-        // Point is outside bounds
-        if (i > 0) {
-          // Try to clip the line segment
-          const prevPoint = segment.points[i - 1];
-          const clippedLine = this.clipLine(
-            prevPoint,
-            point,
-            minX,
-            minY,
-            maxX,
-            maxY
-          );
+      // Clip the line segment
+      const clipped = this.clipLine(p1, p2, minX, minY, maxX, maxY);
 
-          if (clippedLine) {
-            // Add the clipped endpoint if previous point was inside
-            if (this.isPointInBounds(prevPoint, minX, minY, maxX, maxY)) {
-              currentSegment.push(clippedLine.end);
-            }
-          }
-        }
-
-        // Start a new segment if we have accumulated points
-        if (currentSegment.length > 1) {
-          result.push({ points: currentSegment });
-          currentSegment = [];
+      if (clipped) {
+        // We have a visible line segment
+        if (currentSegment.length === 0) {
+          // Start new segment
+          currentSegment.push(clipped.start, clipped.end);
         } else {
-          currentSegment = [];
-        }
-      }
+          // Check if this continues the current segment
+          const lastPoint = currentSegment[currentSegment.length - 1];
+          const epsilon = 0.0001;
 
-      // Handle line clipping when transitioning from outside to inside
-      if (i > 0) {
-        const prevPoint = segment.points[i - 1];
-        const prevInside = this.isPointInBounds(prevPoint, minX, minY, maxX, maxY);
-        const currInside = this.isPointInBounds(point, minX, minY, maxX, maxY);
-
-        if (!prevInside && currInside) {
-          // Entering bounds - clip the line and start new segment
-          const clippedLine = this.clipLine(
-            prevPoint,
-            point,
-            minX,
-            minY,
-            maxX,
-            maxY
-          );
-
-          if (clippedLine) {
-            currentSegment = [clippedLine.start, point];
+          if (
+            Math.abs(lastPoint.x - clipped.start.x) < epsilon &&
+            Math.abs(lastPoint.y - clipped.start.y) < epsilon
+          ) {
+            // Continues current segment
+            currentSegment.push(clipped.end);
+          } else {
+            // Gap - save current segment and start new one
+            if (currentSegment.length > 1) {
+              result.push({ points: [...currentSegment] });
+            }
+            currentSegment = [clipped.start, clipped.end];
           }
+        }
+      } else {
+        // Line segment is completely outside
+        // Save current segment if we have one
+        if (currentSegment.length > 1) {
+          result.push({ points: [...currentSegment] });
+          currentSegment = [];
         }
       }
     }
