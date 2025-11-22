@@ -1,0 +1,6 @@
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="10" width="50" height="30" stroke="black" fill="none"/>
+  <circle cx="150" cy="50" r="25" stroke="black" fill="none"/>
+  <line x1="10" y1="100" x2="190" y2="100" stroke="black"/>
+  <polyline points="50,150 100,120 150,150 200,120" stroke="black" fill="none"/>
+</svg>
