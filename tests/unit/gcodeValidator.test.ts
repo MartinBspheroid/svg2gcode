@@ -123,8 +123,6 @@ describe('G-code Validation', () => {
       ];
 
       const result = generator.generate(paths);
-      const lines = result.gcode.split('\n').filter(line => line.trim());
-      const lastLines = lines.slice(-3).join('\n');
 
       // Should have pen up and M2 near end
       expect(result.gcode).toContain('M2');

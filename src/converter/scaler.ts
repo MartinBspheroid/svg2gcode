@@ -29,7 +29,9 @@ export class PathScaler {
       points: segment.points.map(point => ({
         x: point.x - viewBox.minX,
         y: point.y - viewBox.minY
-      }))
+      })),
+      fill: segment.fill,
+      needsFilling: segment.needsFilling
     }));
   }
 
@@ -102,7 +104,11 @@ export class PathScaler {
           } else {
             // Gap - save current segment and start new one
             if (currentSegment.length > 1) {
-              result.push({ points: [...currentSegment] });
+              result.push({
+                points: [...currentSegment],
+                fill: segment.fill,
+                needsFilling: segment.needsFilling
+              });
             }
             currentSegment = [clipped.start, clipped.end];
           }
@@ -111,7 +117,11 @@ export class PathScaler {
         // Line segment is completely outside
         // Save current segment if we have one
         if (currentSegment.length > 1) {
-          result.push({ points: [...currentSegment] });
+          result.push({
+            points: [...currentSegment],
+            fill: segment.fill,
+            needsFilling: segment.needsFilling
+          });
           currentSegment = [];
         }
       }
@@ -119,7 +129,11 @@ export class PathScaler {
 
     // Add final segment if it has points
     if (currentSegment.length > 1) {
-      result.push({ points: currentSegment });
+      result.push({
+        points: currentSegment,
+        fill: segment.fill,
+        needsFilling: segment.needsFilling
+      });
     }
 
     return result;

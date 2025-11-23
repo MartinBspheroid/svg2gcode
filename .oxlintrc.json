@@ -1,0 +1,8 @@
+{
+  "$schema": "https://oxc.rs/schema/configuration.json",
+  "rules": {
+    "typescript/explicit-function-return-type": "warn",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unused-vars": "error"
+  }
+}

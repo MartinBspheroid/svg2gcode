@@ -4,7 +4,7 @@ import { Command } from 'commander';
 import { readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { SVGToGCodeConverter } from './index';
-import { GCodeConfig } from './types';
+import { GCodeConfig, FillingOptions } from './types';
 
 const program = new Command();
 
@@ -21,6 +21,9 @@ program
   .option('-p, --precision <digits>', 'Decimal places for coordinates', '3')
   .option('--units <mm|inches>', 'Units for output', 'mm')
   .option('--no-optimize', 'Skip SVG optimization with SVGO')
+  .option('--fill-method <method>', 'Fill method for red shapes: "hatch" or "contour" (none by default)', 'none')
+  .option('--fill-spacing <mm>', 'Spacing between fill lines (mm)', '0.5')
+  .option('--fill-angle <degrees>', 'Angle for hatch fill pattern (degrees)', '45')
   .option('-v, --verbose', 'Verbose output with statistics')
   .action(async (input: string, output: string | undefined, options) => {
     try {
@@ -44,12 +47,31 @@ program
         units: options.units as 'mm' | 'inches'
       };
 
+      // Configure filling options
+      let fillingOptions: FillingOptions | undefined;
+      const fillMethod = options.fillMethod?.toLowerCase() || 'none';
+
+      if (fillMethod === 'hatch' || fillMethod === 'contour') {
+        fillingOptions = {
+          enabled: true,
+          method: fillMethod,
+          spacing: parseFloat(options.fillSpacing),
+          angle: parseInt(options.fillAngle, 10)
+        };
+      }
+
       // Convert
       console.log('Converting SVG to G-code...');
+      if (fillingOptions?.enabled) {
+        console.log(
+          `  Filling enabled: ${fillingOptions.method} (${fillingOptions.spacing}mm spacing)`
+        );
+      }
       const converter = new SVGToGCodeConverter();
       const result = await converter.convert(svgContent, {
         optimize: options.optimize,
-        gcodeConfig
+        gcodeConfig,
+        filling: fillingOptions
       });
 
       // Write output

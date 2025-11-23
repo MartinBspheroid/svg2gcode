@@ -2,7 +2,9 @@ import { SVGParser } from './parser/svgParser';
 import { SVGOptimizer } from './utils/svgOptimizer';
 import { PathScaler } from './converter/scaler';
 import { GCodeGenerator } from './converter/gcodeGenerator';
-import { ConverterOptions, GCodeResult, GCodeConfig } from './types';
+import { ConverterOptions, GCodeResult, PathSegment, Point } from './types';
+import { generateHatchFillForPolygons } from './filling/hatchFiller';
+import { generateContourFillForPolygons } from './filling/contourFiller';
 
 /**
  * Main SVG to G-code converter
@@ -16,6 +18,57 @@ export class SVGToGCodeConverter {
     this.parser = new SVGParser();
     this.optimizer = new SVGOptimizer();
     this.scaler = new PathScaler();
+  }
+
+  /**
+   * Apply polygon filling to paths that need it
+   */
+  private async applyFilling(paths: PathSegment[], options: ConverterOptions): Promise<PathSegment[]> {
+    if (!options.filling?.enabled) {
+      return paths;
+    }
+
+    const outlinePaths: PathSegment[] = [];
+    const fillablePaths: Array<{ outline: PathSegment; polygon: Point[] }> = [];
+
+    // Separate fillable and non-fillable paths
+    for (const path of paths) {
+      if (path.needsFilling && path.points.length >= 3) {
+        fillablePaths.push({ outline: path, polygon: path.points });
+      } else {
+        outlinePaths.push(path);
+      }
+    }
+
+    if (fillablePaths.length === 0) {
+      return paths; // No fillable paths found
+    }
+
+    // Generate fill patterns
+    const fillPatterns: PathSegment[] = [];
+
+    if (options.filling.method === 'hatch') {
+      const polygons = fillablePaths.map(f => f.polygon);
+      const hatches = generateHatchFillForPolygons(
+        polygons,
+        options.filling.angle || 45,
+        options.filling.spacing
+      );
+      fillPatterns.push(...hatches);
+    } else if (options.filling.method === 'contour') {
+      const polygons = fillablePaths.map(f => f.polygon);
+      const contours = await generateContourFillForPolygons(polygons, options.filling.spacing);
+      fillPatterns.push(...contours);
+    }
+
+    // Combine: outlines + fill patterns + outline of filled shapes
+    const result = [
+      ...outlinePaths,
+      ...fillPatterns,
+      ...fillablePaths.map(f => f.outline)
+    ];
+
+    return result;
   }
 
   /**
@@ -34,10 +87,12 @@ export class SVGToGCodeConverter {
     // Step 3: Clip paths to viewBox (trim/cut anything outside)
     const clippedPaths = this.scaler.clipPaths(parsed.paths, parsed.viewBox);
 
-    // Step 4: Validate bounds
-    const bounds = this.scaler.getBounds(clippedPaths);
+    // Step 4: Apply filling for pure red shapes
+    const filledPaths = await this.applyFilling(clippedPaths, options);
+
+    // Step 5: Validate bounds
     const validation = this.scaler.validateBounds(
-      clippedPaths,
+      filledPaths,
       parsed.viewBox.width,
       parsed.viewBox.height
     );
@@ -48,15 +103,15 @@ export class SVGToGCodeConverter {
       );
     }
 
-    // Step 5: Generate G-code
+    // Step 6: Generate G-code
     const generator = new GCodeGenerator(options.gcodeConfig);
-    const result = generator.generate(clippedPaths);
+    const result = generator.generate(filledPaths);
 
     return result;
   }
 
   /**
-   * Synchronous version of convert
+   * Synchronous version of convert (filling only works with hatch method)
    */
   convertSync(svgContent: string, options: ConverterOptions = {}): GCodeResult {
     // Step 1: Optimize SVG if requested
@@ -71,10 +126,39 @@ export class SVGToGCodeConverter {
     // Step 3: Clip paths to viewBox (trim/cut anything outside)
     const clippedPaths = this.scaler.clipPaths(parsed.paths, parsed.viewBox);
 
-    // Step 4: Validate bounds
-    const bounds = this.scaler.getBounds(clippedPaths);
+    // Step 4: Apply filling (only hatch works synchronously)
+    let filledPaths = clippedPaths;
+    if (options.filling?.enabled && options.filling.method === 'hatch') {
+      const outlinePaths: PathSegment[] = [];
+      const fillablePaths: Array<{ outline: PathSegment; polygon: Point[] }> = [];
+
+      for (const path of clippedPaths) {
+        if (path.needsFilling && path.points.length >= 3) {
+          fillablePaths.push({ outline: path, polygon: path.points });
+        } else {
+          outlinePaths.push(path);
+        }
+      }
+
+      if (fillablePaths.length > 0) {
+        const polygons = fillablePaths.map(f => f.polygon);
+        const hatches = generateHatchFillForPolygons(
+          polygons,
+          options.filling.angle || 45,
+          options.filling.spacing
+        );
+
+        filledPaths = [
+          ...outlinePaths,
+          ...hatches,
+          ...fillablePaths.map(f => f.outline)
+        ];
+      }
+    }
+
+    // Step 5: Validate bounds
     const validation = this.scaler.validateBounds(
-      clippedPaths,
+      filledPaths,
       parsed.viewBox.width,
       parsed.viewBox.height
     );
@@ -85,9 +169,9 @@ export class SVGToGCodeConverter {
       );
     }
 
-    // Step 5: Generate G-code
+    // Step 6: Generate G-code
     const generator = new GCodeGenerator(options.gcodeConfig);
-    const result = generator.generate(clippedPaths);
+    const result = generator.generate(filledPaths);
 
     return result;
   }
