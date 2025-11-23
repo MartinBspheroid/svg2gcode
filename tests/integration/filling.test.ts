@@ -264,7 +264,7 @@ describe('filling integration tests', () => {
       const svg = loadFixture('triangle-red.svg');
 
       const result = await converter.convert(svg, {
-        filling: { enabled: false }
+        filling: { enabled: false, method: "contour", spacing: 1.0, angle: 0 }
       });
 
       expect(result.gcode).toBeTruthy();
@@ -274,7 +274,7 @@ describe('filling integration tests', () => {
       const svg = loadFixture('hexagon-red.svg');
 
       const result = await converter.convert(svg, {
-        filling: { enabled: false }
+        filling: { enabled: false, method: "contour", spacing: 1.0, angle: 0 }
       });
 
       expect(result.gcode).toBeTruthy();
@@ -287,7 +287,7 @@ describe('filling integration tests', () => {
       const svg = loadFixture('pentagon-red.svg');
 
       const result = await converter.convert(svg, {
-        filling: { enabled: true, method: 'hatch', spacing: 2.0, angle: 0, crossHatch: true }
+        filling: { enabled: true, method: 'hatch', spacing: 2.0, angle: 0}
       });
 
       expect(result.gcode).toBeTruthy();

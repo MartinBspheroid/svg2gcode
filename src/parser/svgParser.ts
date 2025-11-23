@@ -305,7 +305,7 @@ export class SVGParser {
     return points;
   }
 
-  private createCircle(cx: number, cy: number, r: number, segments = 64): PathSegment {
+  private createCircle(cx: number, cy: number, r: number, segments = 128): PathSegment {
     const points: Point[] = [];
 
     for (let i = 0; i <= segments; i++) {
@@ -319,7 +319,7 @@ export class SVGParser {
     return { points };
   }
 
-  private createEllipse(cx: number, cy: number, rx: number, ry: number, segments = 64): PathSegment {
+  private createEllipse(cx: number, cy: number, rx: number, ry: number, segments = 128): PathSegment {
     const points: Point[] = [];
 
     for (let i = 0; i <= segments; i++) {
