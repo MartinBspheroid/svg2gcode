@@ -14,16 +14,31 @@ async function initializeClipper(): Promise<any> {
   if (clipperModule) return clipperModule;
 
   try {
-    clipperModule = await Clipper2ZFactory({
-      locateFile: () => {
-        // Handle both Node.js and browser environments
-        try {
-          return require.resolve('clipper2-wasm/dist/clipper2z.wasm');
-        } catch {
-          return 'node_modules/clipper2-wasm/dist/clipper2z.wasm';
+    // For Bun test environment, use file:// protocol
+    if (typeof process !== 'undefined' && process.env.NODE_ENV === 'test') {
+      const wasmPath = require.resolve('clipper2-wasm/dist/umd/clipper2z.wasm');
+      const fileUrl = `file://${wasmPath}`;
+      
+      clipperModule = await Clipper2ZFactory({
+        locateFile: (path: string) => {
+          if (path.endsWith('.wasm')) {
+            return fileUrl;
+          }
+          return path;
         }
-      }
-    });
+      });
+    } else {
+      // Normal initialization for production
+      clipperModule = await Clipper2ZFactory({
+        locateFile: () => {
+          try {
+            return require.resolve('clipper2-wasm/dist/clipper2z.wasm');
+          } catch {
+            return 'node_modules/clipper2-wasm/dist/clipper2z.wasm';
+          }
+        }
+      });
+    }
     return clipperModule;
   } catch (error) {
     console.error('Failed to initialize Clipper2 WASM:', error);
@@ -51,15 +66,18 @@ export async function generateContourFill(
   }
 
   const fillPaths: PathSegment[] = [];
-  let currentOffset = -spacing / 2;
-  let currentPaths = [closedPolygon];
+  let currentOffset = spacing / 2; // Start with positive offset (inward)
+  
+  // Create initial path using Clipper2 helper
+  const initialPath = clipper.MakePath64(closedPolygon.map(p => ({ X: p.x, Y: p.y })));
+  let currentPaths = [initialPath];
 
   // Keep offsetting inward until polygon is fully filled
-  while (true) {
+  while (currentOffset > 0) {
     try {
-      const offsetPaths = clipper.InflatePaths(
+      const offsetPaths = clipper.InflatePaths64(
         currentPaths,
-        currentOffset,
+        -currentOffset, // Negative for inward offset
         clipper.JoinType.Round,
         clipper.EndType.Polygon
       );
@@ -81,8 +99,8 @@ export async function generateContourFill(
         if (path.length >= 2) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const points: Point[] = path.map((p: any) => ({
-            x: typeof p === 'object' ? (p.x as number) : 0,
-            y: typeof p === 'object' ? (p.y as number) : 0
+            x: typeof p === 'object' ? (p.X as number) : 0,
+            y: typeof p === 'object' ? (p.Y as number) : 0
           }));
 
           if (points.length >= 2) {
@@ -93,14 +111,15 @@ export async function generateContourFill(
 
       // Update for next iteration
       currentPaths = validPaths;
-      currentOffset -= spacing;
-    } catch {
+      currentOffset += spacing;
+    } catch (error) {
+      console.log('Error in offsetting:', error);
       // If offsetting fails, we've likely filled the polygon
       break;
     }
   }
 
-  // Optimize the order of fill paths to minimize travel distance
+  // Optimize order of fill paths to minimize travel distance
   if (fillPaths.length > 1) {
     return optimizePathOrder(fillPaths);
   }
